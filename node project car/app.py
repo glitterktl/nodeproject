@@ -14,15 +14,21 @@ def form_to_json(form):
     #gets called third by prpare route
     pickup = form.get("pickup", "").strip()
     dropoff = form.get("dropoff", "").strip()
-    print({
-        "origin": {"address": pickup},
-        "destination": {"address": dropoff},
-        "travelMode": "DRIVE",
-    })
+    origin = {"address": pickup}
+    destination = {"address": dropoff}
+    travel_mode = "DRIVE"
+    routing_preference = "TRAFFIC_AWARE"
+
+    print(f"origin: {origin}")
+    print(f"destination: {destination}")
+    print(f"travel_mode: {travel_mode}")
+    print(f"routing_preference: {routing_preference}")
+
     return {
-        "origin": {"address": pickup},
-        "destination": {"address": dropoff},
-        "travelMode": "DRIVE",
+        "origin": origin,
+        "destination": destination,
+        "travelMode": travel_mode,
+        "routingPreference": routing_preference,
     }
 
 
@@ -33,10 +39,21 @@ def parse_route_info(route_data):
 
     route = routes[0]
     seconds = float(route["duration"].removesuffix("s"))
+    static_seconds = float(route["staticDuration"].removesuffix("s"))
+    if static_seconds <= 0:
+        raise ValueError("Route static duration must be greater than zero.")
     meters = int(route["distanceMeters"])
+    ride_time = str(round(seconds / 60, 1))
+    ride_distance = str(meters)
+    traffic = f"{seconds / static_seconds:.2f}"
+    print(f"ride_time: {ride_time}")
+    print(f"ride_distance: {ride_distance}")
+    print(f"traffic: {traffic}")
     return {
-        "ride_time_mins": round(seconds / 60, 1),
-        "ride_distance": meters,
+        "ride_time": ride_time,
+        "ride_time_mins": ride_time,
+        "ride_distance": ride_distance,
+        "traffic": traffic,
     }
 
 
@@ -101,7 +118,7 @@ def send_to_routesapi(route_json=None):
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": API_KEY,
-        "X-Goog-FieldMask": "routes.duration,routes.distanceMeters",
+        "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters",
     }
 
     try:

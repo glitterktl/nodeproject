@@ -70,8 +70,12 @@ Pickup: King's Cross Station
 Destination: London Bridge
 ```
 
-The `/prepare_route` endpoint formats the locations for a Google Routes request
-but does not send that request or calculate or compare ride prices.
+The `/prepare_route` endpoint sends the locations to Google Routes with
+traffic-aware routing. The response includes the traffic-aware duration,
+no-traffic duration, and distance. `/get_route_info` extracts these as strings:
+`ride_time` (minutes), `ride_distance` (meters), and `traffic` (the ratio of
+traffic-aware duration to no-traffic duration). The `ride_time_mins` field is
+also returned for compatibility.
 
 ## Customizing the form
 
