@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from flask import Flask, request, render_template_string, jsonify
 import requests
-from estimation import estimation
+
 API_KEY = os.environ.get("GOOGLE_ROUTES_KEY")
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
@@ -76,10 +76,10 @@ def estimate_price():
 
     # Create an instance of the estimation class
     estimator = estimation(data, ride_time, ride_distance, isitrain, traffic, availability)
-    
+
     # Calculate the price estimation
     estimated_price = estimator.calculate_estimation()
-    
+
     return jsonify({"estimated_price": estimated_price})
 ##################################################################################
 
