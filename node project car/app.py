@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from flask import Flask, request, render_template_string, jsonify
@@ -5,18 +6,10 @@ import requests
 
 API_KEY = os.environ.get("GOOGLE_ROUTES_KEY")
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
-LONDON_CONTEXT = "London, UK"
 
 app = Flask(__name__)
 index_file = Path(__file__).resolve().parent.parent / "index.html"
-result_file = Path(__file__).resolve().parent / "route_result.html"
 ###################################################################
-def add_london_context(address):
-    if address and "london" not in address.casefold():
-        return f"{address}, {LONDON_CONTEXT}"
-    return address
-
-
 def form_to_json(form):
     #gets called third by prpare route
     pickup = form.get("pickup", "").strip()
@@ -153,40 +146,22 @@ def send_to_routesapi(route_json=None):
             ), 502
 
         if route_info is None:
-            return render_template_string(
-                index_file.read_text(encoding="utf-8"),
-                pickup=pickup,
-                dropoff=dropoff,
-                message="No route was found for those locations. Check the names and try again.",
-            ), 404
+            message = "No route was found for those locations. Check the names and try again."
+            status = 404
+        else:
+            message = (
+                f"Route found: {route_info['ride_time_mins']} minutes, "
+                f"{route_info['ride_distance']} meters."
+            )
+            status = 200
 
-        app.logger.info(
-            "Google Routes returned %s minutes and %s meters",
-            route_info["ride_time_mins"],
-            route_info["ride_distance"],
-        )
-
-        try:
-            estimator = estimation(route_info)
-            estimated_price = estimator.calculate_estimation()
-        except (KeyError, TypeError, ValueError):
-            app.logger.exception("Could not estimate the route price")
-            return render_template_string(
-                index_file.read_text(encoding="utf-8"),
-                pickup=pickup,
-                dropoff=dropoff,
-                message="A route was found, but its price could not be estimated.",
-            ), 502
-
+        app.logger.info("Google Routes result: %s", json.dumps(route_info))
         return render_template_string(
-            result_file.read_text(encoding="utf-8"),
+            index_file.read_text(encoding="utf-8"),
             pickup=pickup,
             dropoff=dropoff,
-            ride_time_mins=route_info["ride_time_mins"],
-            ride_distance_miles=estimator.ride_distance,
-            estimated_price=estimated_price,
-            fare_area=estimator.fare_area,
-        )
+            message=message,
+        ), status
     else:
         try:
             error_data = response.json().get("error", {})
