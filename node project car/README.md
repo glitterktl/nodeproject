@@ -85,6 +85,12 @@ Tue-Thu 07:00-11:00 add 10%, and Sat/Sun add 20% all day. Optional ISO `date`
 and `time` values can override the current time. Central rates are £8.60 base,
 £1.16 per mile, £0.13 per minute, £2.00 extras; Outer rates are £8.47 base,
 £1.01 per mile, £0.11 per minute, no extras. Both have a £4.30 minimum.
+The `/prepare_route` endpoint sends the locations to Google Routes with
+traffic-aware routing. The response includes the traffic-aware duration,
+no-traffic duration, and distance. `/get_route_info` extracts these as strings:
+`ride_time` (minutes), `ride_distance` (meters), and `traffic` (the ratio of
+traffic-aware duration to no-traffic duration). The `ride_time_mins` field is
+also returned for compatibility.
 
 ## Customizing the form
 

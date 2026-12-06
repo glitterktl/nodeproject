@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from flask import Flask, request, render_template_string, jsonify
 import requests
-from estimation import estimation
+
 API_KEY = os.environ.get("GOOGLE_ROUTES_KEY")
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 LONDON_CONTEXT = "London, UK"
@@ -19,17 +19,23 @@ def add_london_context(address):
 
 def form_to_json(form):
     #gets called third by prpare route
-    pickup = add_london_context(form.get("pickup", "").strip())
-    dropoff = add_london_context(form.get("dropoff", "").strip())
-    print({
-        "origin": {"address": pickup},
-        "destination": {"address": dropoff},
-        "travelMode": "DRIVE",
-    })
+    pickup = form.get("pickup", "").strip()
+    dropoff = form.get("dropoff", "").strip()
+    origin = {"address": pickup}
+    destination = {"address": dropoff}
+    travel_mode = "DRIVE"
+    routing_preference = "TRAFFIC_AWARE"
+
+    print(f"origin: {origin}")
+    print(f"destination: {destination}")
+    print(f"travel_mode: {travel_mode}")
+    print(f"routing_preference: {routing_preference}")
+
     return {
-        "origin": {"address": pickup},
-        "destination": {"address": dropoff},
-        "travelMode": "DRIVE",
+        "origin": origin,
+        "destination": destination,
+        "travelMode": travel_mode,
+        "routingPreference": routing_preference,
     }
 
 
@@ -40,18 +46,21 @@ def parse_route_info(route_data):
 
     route = routes[0]
     seconds = float(route["duration"].removesuffix("s"))
+    static_seconds = float(route["staticDuration"].removesuffix("s"))
+    if static_seconds <= 0:
+        raise ValueError("Route static duration must be greater than zero.")
     meters = int(route["distanceMeters"])
-    legs = route.get("legs", [])
-    if not legs:
-        raise ValueError("Route response did not include endpoint coordinates.")
-
-    origin_coordinates = legs[0]["startLocation"]["latLng"]
-    destination_coordinates = legs[-1]["endLocation"]["latLng"]
+    ride_time = str(round(seconds / 60, 1))
+    ride_distance = str(meters)
+    traffic = f"{seconds / static_seconds:.2f}"
+    print(f"ride_time: {ride_time}")
+    print(f"ride_distance: {ride_distance}")
+    print(f"traffic: {traffic}")
     return {
-        "ride_time_mins": round(seconds / 60, 1),
-        "ride_distance": meters,
-        "origin_coordinates": origin_coordinates,
-        "destination_coordinates": destination_coordinates,
+        "ride_time": ride_time,
+        "ride_time_mins": ride_time,
+        "ride_distance": ride_distance,
+        "traffic": traffic,
     }
 
 
@@ -82,15 +91,18 @@ def prepare_route():
 @app.route('/estimate_price', methods=['POST'])
 def estimate_price():
     print(5)
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "A JSON object with ride details is required."}), 400
+    data = request.get_json()
+    ride_time = data.get('ride_time')
+    ride_distance = data.get('ride_distance')
+    isitrain = data.get('isitrain', False)
+    traffic = data.get('traffic', 1)
+    availability = data.get('availability', 1)
 
-    try:
-        estimator = estimation(data)
-        estimated_price = estimator.calculate_estimation()
-    except (KeyError, TypeError, ValueError) as error:
-        return jsonify({"error": str(error)}), 400
+    # Create an instance of the estimation class
+    estimator = estimation(data, ride_time, ride_distance, isitrain, traffic, availability)
+
+    # Calculate the price estimation
+    estimated_price = estimator.calculate_estimation()
 
     return jsonify({"estimated_price": estimated_price})
 ##################################################################################
@@ -113,10 +125,7 @@ def send_to_routesapi(route_json=None):
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": API_KEY,
-        "X-Goog-FieldMask": (
-            "routes.duration,routes.distanceMeters,"
-            "routes.legs.startLocation,routes.legs.endLocation"
-        ),
+        "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters",
     }
 
     try:
