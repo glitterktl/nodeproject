@@ -1,10 +1,10 @@
-import json
 import os
 from pathlib import Path
 from urllib.parse import urlencode
 from flask import Flask, request, render_template_string, jsonify
 import requests
 from estimation import estimation
+
 API_KEY = os.environ.get("GOOGLE_ROUTES_KEY")
 UBER_CLIENT_ID = os.environ.get("UBER_CLIENT_ID")
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
@@ -32,9 +32,10 @@ def form_to_json(form):
         "travelMode": "DRIVE",
     })
     return {
-        "origin": {"address": pickup},
-        "destination": {"address": dropoff},
-        "travelMode": "DRIVE",
+        "origin": origin,
+        "destination": destination,
+        "travelMode": travel_mode,
+        "routingPreference": routing_preference,
     }
 
 
@@ -203,7 +204,6 @@ def send_to_routesapi(route_json=None):
                 message="No route was found for those locations. Check the names and try again.",
             ), 404
 
-        app.logger.info("Google Routes result: %s", json.dumps(route_info))
         return render_template_string(
             result_file.read_text(encoding="utf-8"),
             pickup=pickup,

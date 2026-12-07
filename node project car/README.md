@@ -37,7 +37,7 @@ The `/prepare_route` endpoint trims both values and returns HTTP 400 if either o
 2. Activate the virtual environment with `source .venv/bin/activate`.
 3. Install dependencies with `python -m pip install -r requirements.txt`.
 4. Start Flask with `python app.py`.
-5. Open `http://127.0.0.1:5000` in a browser.
+5. Open `http://127.0.0.1:5001` in a browser.
 
 The Flask app serves the `index.html` form from the repository folder above.
 
