@@ -45,13 +45,14 @@ The Flask app serves the `index.html` form from the repository folder above.
 
 Flask's `/prepare_route` endpoint reads the `pickup` and `dropoff` form fields
 and trims surrounding whitespace. If either value is empty, the endpoint
-returns HTTP 400 with a message asking for both locations. Otherwise, it formats
-the addresses as a Google Routes request body and logs that JSON on the server.
-The request is not sent to Google, and this endpoint does not calculate a fare.
+returns HTTP 400 with a message asking for both locations. Otherwise, it sends
+the addresses to Google Routes using `GOOGLE_ROUTES_KEY` and displays the route
+duration and distance. Set `UBER_CLIENT_ID` to include your Uber developer app
+ID in the ride link.
 
-Validation currently happens on the server, not in the browser. The form in
-`index.html` currently posts to `/compare-prices`; set its action to
-`/prepare_route` for submissions from the page to reach this validation handler.
+The form posts to `/prepare_route`. After a route is found, the result page
+provides a link that opens Uber's web-optimized ride flow with the trip
+locations prefilled.
 
 ## Journey form behavior
 
@@ -70,8 +71,8 @@ Pickup: King's Cross Station
 Destination: London Bridge
 ```
 
-The `/prepare_route` endpoint formats the locations for a Google Routes request
-but does not send that request or calculate or compare ride prices.
+If the route lookup succeeds, the result page offers a **Choose Uber for this
+trip** link with the pickup and dropoff prefilled.
 
 ## Customizing the form
 

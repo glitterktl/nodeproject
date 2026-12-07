@@ -10,4 +10,7 @@
   <input type="submit" value="Compare Prices">
 </form>
 <p>{{message }}</p>
+{% if uber_url %}
+<p><a href="{{ uber_url }}" target="_blank" rel="noopener noreferrer">Choose Uber for this trip</a></p>
+{% endif %}
 <p>for users that require assistance reload the page and input valid locations please....</p>
