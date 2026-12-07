@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from flask import Flask, request, render_template_string, jsonify
 import requests
+from estimation import estimation
 
 API_KEY = os.environ.get("GOOGLE_ROUTES_KEY")
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
@@ -21,8 +22,8 @@ def form_to_json(form):
     #gets called third by prpare route
     pickup = form.get("pickup", "").strip()
     dropoff = form.get("dropoff", "").strip()
-    origin = {"address": pickup}
-    destination = {"address": dropoff}
+    origin = {"address": add_london_context(pickup)}
+    destination = {"address": add_london_context(dropoff)}
     travel_mode = "DRIVE"
     routing_preference = "TRAFFIC_AWARE"
 
@@ -45,6 +46,10 @@ def parse_route_info(route_data):
         return None
 
     route = routes[0]
+    legs = route.get("legs", [])
+    if not legs:
+        raise ValueError("Route response did not include leg locations.")
+
     seconds = float(route["duration"].removesuffix("s"))
     static_seconds = float(route["staticDuration"].removesuffix("s"))
     if static_seconds <= 0:
@@ -61,6 +66,8 @@ def parse_route_info(route_data):
         "ride_time_mins": ride_time,
         "ride_distance": ride_distance,
         "traffic": traffic,
+        "origin_coordinates": legs[0]["startLocation"]["latLng"],
+        "destination_coordinates": legs[-1]["endLocation"]["latLng"],
     }
 
 
@@ -92,17 +99,14 @@ def prepare_route():
 def estimate_price():
     print(5)
     data = request.get_json()
-    ride_time = data.get('ride_time')
-    ride_distance = data.get('ride_distance')
-    isitrain = data.get('isitrain', False)
-    traffic = data.get('traffic', 1)
-    availability = data.get('availability', 1)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A route estimate request is required."}), 400
 
-    # Create an instance of the estimation class
-    estimator = estimation(data, ride_time, ride_distance, isitrain, traffic, availability)
-
-    # Calculate the price estimation
-    estimated_price = estimator.calculate_estimation()
+    try:
+        estimator = estimation(data)
+        estimated_price = estimator.calculate_estimation()
+    except (KeyError, TypeError, ValueError) as error:
+        return jsonify({"error": str(error)}), 400
 
     return jsonify({"estimated_price": estimated_price})
 ##################################################################################
@@ -125,7 +129,10 @@ def send_to_routesapi(route_json=None):
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": API_KEY,
-        "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters",
+        "X-Goog-FieldMask": (
+            "routes.duration,routes.staticDuration,routes.distanceMeters,"
+            "routes.legs.startLocation.latLng,routes.legs.endLocation.latLng"
+        ),
     }
 
     try:
