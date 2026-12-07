@@ -149,3 +149,4 @@ class estimation:
     
 
         return max(estimate, MIN_FARE)
+    

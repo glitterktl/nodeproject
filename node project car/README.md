@@ -37,7 +37,7 @@ The `/prepare_route` endpoint trims both values and returns HTTP 400 if either o
 2. Activate the virtual environment with `source .venv/bin/activate`.
 3. Install dependencies with `python -m pip install -r requirements.txt`.
 4. Start Flask with `python app.py`.
-5. Open `http://127.0.0.1:5000` in a browser.
+5. Open `http://127.0.0.1:5001` in a browser.
 
 The Flask app serves the `index.html` form from the repository folder above.
 
@@ -51,9 +51,9 @@ Otherwise, it formats the addresses as a Google Routes request body and sends
 it to Google. When a route is found, the app calculates an estimate and displays
 the result page.
 
-Validation currently happens on the server, not in the browser. The form in
-`index.html` currently posts to `/compare-prices`; set its action to
-`/prepare_route` for submissions from the page to reach this validation handler.
+Validation happens on the server, not in the browser. The form in `index.html`
+posts to `/prepare_route`, which reaches the validation and Google Routes
+handler.
 
 ## Journey form behavior
 
