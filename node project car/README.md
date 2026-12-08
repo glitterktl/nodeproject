@@ -43,17 +43,16 @@ The Flask app serves the `index.html` form from the repository folder above.
 
 ## Form submission and validation
 
-Flask's `/prepare_route` endpoint reads the `pickup` and `dropoff` form fields,
-trims surrounding whitespace, and adds London, UK context to names without
-"London" to help resolve ambiguous places locally. If either value is empty,
-the endpoint returns HTTP 400 with a message asking for both locations.
-Otherwise, it formats the addresses as a Google Routes request body and sends
-it to Google. When a route is found, the app calculates an estimate and displays
-the result page.
+Flask's `/prepare_route` endpoint reads the `pickup` and `dropoff` form fields
+and trims surrounding whitespace. If either value is empty, the endpoint
+returns HTTP 400 with a message asking for both locations. Otherwise, it sends
+the addresses to Google Routes using `GOOGLE_ROUTES_KEY` and displays the route
+duration and distance. Set `UBER_CLIENT_ID` to include your Uber developer app
+ID in the ride link.
 
-Validation happens on the server, not in the browser. The form in `index.html`
-posts to `/prepare_route`, which reaches the validation and Google Routes
-handler.
+The form posts to `/prepare_route`. After a route is found, the result page
+provides a link that opens Uber's web-optimized ride flow with the trip
+locations prefilled.
 
 ## Journey form behavior
 
@@ -72,25 +71,8 @@ Pickup: King's Cross Station
 Destination: London Bridge
 ```
 
-When Google Routes finds a route, the app renders `route_result.html` with the
-searched locations, journey duration and distance, and the estimated price.
-The `/estimate_price` endpoint also accepts JSON and calculates an estimate
-using the `estimation` class. Supply `duration` in minutes and `distance` in
-miles, or send `ride_time_mins` and `ride_distance` (meters) from the route
-details. Optional `traffic`, `isitrain`, and `availability` values adjust the
-estimate. Central London rates apply when both route endpoints are within a
-2-mile radius of Charing Cross; otherwise Outer London rates apply. The
-estimator uses the current London day and time: Mon/Fri 07:00-11:00 add 20%,
-Tue-Thu 07:00-11:00 add 10%, and Sat/Sun add 20% all day. Optional ISO `date`
-and `time` values can override the current time. Central rates are £8.60 base,
-£1.16 per mile, £0.13 per minute, £2.00 extras; Outer rates are £8.47 base,
-£1.01 per mile, £0.11 per minute, no extras. Both have a £4.30 minimum.
-The `/prepare_route` endpoint sends the locations to Google Routes with
-traffic-aware routing. The response includes the traffic-aware duration,
-no-traffic duration, and distance. `/get_route_info` extracts these as strings:
-`ride_time` (minutes), `ride_distance` (meters), and `traffic` (the ratio of
-traffic-aware duration to no-traffic duration). The `ride_time_mins` field is
-also returned for compatibility.
+If the route lookup succeeds, the result page offers a **Choose Uber for this
+trip** link with the pickup and dropoff prefilled.
 
 ## Customizing the form
 

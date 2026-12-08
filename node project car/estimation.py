@@ -15,6 +15,7 @@ OUTER_EXTRAS = 0.00
 CENTRAL_RADIUS_MILES = 2.0
 CHARING_CROSS = (51.5079, -0.1246)
 EARTH_RADIUS_MILES = 3958.7613
+LATE_NIGHT_FARE_MULTIPLIER = 1.58
 
 
 def estimate_price(
@@ -146,7 +147,8 @@ class estimation:
         if self.traffic > 1:
             estimate *= self.traffic
 
-    
+        if self.time >= time(23, 0):
+            estimate *= LATE_NIGHT_FARE_MULTIPLIER
 
         return max(estimate, MIN_FARE)
     

@@ -1,10 +1,12 @@
 import os
 from pathlib import Path
+from urllib.parse import urlencode
 from flask import Flask, request, render_template_string, jsonify
 import requests
 from estimation import estimation
 
 API_KEY = os.environ.get("GOOGLE_ROUTES_KEY")
+UBER_CLIENT_ID = os.environ.get("UBER_CLIENT_ID")
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 LONDON_CONTEXT = "London, UK"
 
@@ -12,6 +14,8 @@ app = Flask(__name__)
 index_file = Path(__file__).resolve().parent.parent / "index.html"
 result_file = Path(__file__).resolve().parent / "route_result.html"
 ###################################################################
+
+
 def add_london_context(address):
     if address and "london" not in address.casefold():
         return f"{address}, {LONDON_CONTEXT}"
@@ -20,18 +24,13 @@ def add_london_context(address):
 
 def form_to_json(form):
     #gets called third by prpare route
-    pickup = form.get("pickup", "").strip()
-    dropoff = form.get("dropoff", "").strip()
-    origin = {"address": add_london_context(pickup)}
-    destination = {"address": add_london_context(dropoff)}
-    travel_mode = "DRIVE"
-    routing_preference = "TRAFFIC_AWARE"
-
-    print(f"origin: {origin}")
-    print(f"destination: {destination}")
-    print(f"travel_mode: {travel_mode}")
-    print(f"routing_preference: {routing_preference}")
-
+    pickup = add_london_context(form.get("pickup", "").strip())
+    dropoff = add_london_context(form.get("dropoff", "").strip())
+    print({
+        "origin": {"address": pickup},
+        "destination": {"address": dropoff},
+        "travelMode": "DRIVE",
+    })
     return {
         "origin": origin,
         "destination": destination,
@@ -55,20 +54,54 @@ def parse_route_info(route_data):
     if static_seconds <= 0:
         raise ValueError("Route static duration must be greater than zero.")
     meters = int(route["distanceMeters"])
+    origin_coordinates = legs[0]["startLocation"]["latLng"]
+    destination_coordinates = legs[-1]["endLocation"]["latLng"]
     ride_time = str(round(seconds / 60, 1))
-    ride_distance = str(meters)
-    traffic = f"{seconds / static_seconds:.2f}"
-    print(f"ride_time: {ride_time}")
-    print(f"ride_distance: {ride_distance}")
-    print(f"traffic: {traffic}")
+
     return {
         "ride_time": ride_time,
         "ride_time_mins": ride_time,
-        "ride_distance": ride_distance,
-        "traffic": traffic,
-        "origin_coordinates": legs[0]["startLocation"]["latLng"],
-        "destination_coordinates": legs[-1]["endLocation"]["latLng"],
+        "ride_duration_s": seconds,
+        "ride_distance": str(meters),
+        "traffic": f"{seconds / static_seconds:.2f}",
+        "origin_coordinates": origin_coordinates,
+        "destination_coordinates": destination_coordinates,
+        "pickup_location": origin_coordinates,
+        "dropoff_location": destination_coordinates,
     }
+
+
+def build_uber_deep_link(pickup, dropoff, route_info):
+    pickup_location = route_info.get("pickup_location")
+    dropoff_location = route_info.get("dropoff_location")
+    if not pickup_location or not dropoff_location:
+        return None
+    try:
+        pickup_coords = {
+            "latitude": float(pickup_location["latitude"]),
+            "longitude": float(pickup_location["longitude"]),
+        }
+        dropoff_coords = {
+            "latitude": float(dropoff_location["latitude"]),
+            "longitude": float(dropoff_location["longitude"]),
+        }
+    except (KeyError, TypeError, ValueError):
+        return None
+
+    params = {
+        "pickup": json.dumps({
+            **pickup_coords,
+            "addressLine1": pickup,
+        }, separators=(",", ":")),
+        "drop[0]": json.dumps({
+            **dropoff_coords,
+            "addressLine1": dropoff,
+        }, separators=(",", ":")),
+    }
+    if UBER_CLIENT_ID:
+        params["client_id"] = UBER_CLIENT_ID
+
+    return f"https://m.uber.com/looking?{urlencode(params)}"
 
 
 ####################################################################
@@ -98,7 +131,7 @@ def prepare_route():
 @app.route('/estimate_price', methods=['POST'])
 def estimate_price():
     print(5)
-    data = request.get_json()
+    data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "A route estimate request is required."}), 400
 
@@ -150,6 +183,10 @@ def send_to_routesapi(route_json=None):
         try:
             route_data = response.json()
             route_info = parse_route_info(route_data)
+            if route_info is not None:
+                estimator = estimation(route_info)
+                route_info["fare_area"] = estimator.fare_area
+                route_info["estimated_price"] = estimator.calculate_estimation()
         except (KeyError, TypeError, ValueError):
             app.logger.exception("Google Routes returned an invalid response")
             return render_template_string(
@@ -167,33 +204,16 @@ def send_to_routesapi(route_json=None):
                 message="No route was found for those locations. Check the names and try again.",
             ), 404
 
-        app.logger.info(
-            "Google Routes returned %s minutes and %s meters",
-            route_info["ride_time_mins"],
-            route_info["ride_distance"],
-        )
-
-        try:
-            estimator = estimation(route_info)
-            estimated_price = estimator.calculate_estimation()
-        except (KeyError, TypeError, ValueError):
-            app.logger.exception("Could not estimate the route price")
-            return render_template_string(
-                index_file.read_text(encoding="utf-8"),
-                pickup=pickup,
-                dropoff=dropoff,
-                message="A route was found, but its price could not be estimated.",
-            ), 502
-
         return render_template_string(
             result_file.read_text(encoding="utf-8"),
             pickup=pickup,
             dropoff=dropoff,
             ride_time_mins=route_info["ride_time_mins"],
             ride_distance_miles=estimator.ride_distance,
-            estimated_price=estimated_price,
-            fare_area=estimator.fare_area,
-        )
+            fare_area=route_info["fare_area"],
+            estimated_price=route_info["estimated_price"],
+            uber_url=build_uber_deep_link(pickup, dropoff, route_info),
+        ), 200
     else:
         try:
             error_data = response.json().get("error", {})
