@@ -1,13 +1,25 @@
 <!doctype html>
-<h1>taxi price comparison</h1>
-<form id="price-form" action="/prepare_route" method="post">
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taxi price comparison</title>
+</head>
+<body>
+<h1>Taxi price comparison</h1>
+<form id="price-form" action="/compare" method="post">
   <label for="pickup">Pickup location:</label><br>
-  <input type="text" id="pickup" name="pickup" value=""><br>
+  <input type="text" id="pickup" name="pickup" value="{{ pickup or '' }}" required><br>
 
   <label for="dropoff">Drop off location:</label><br>
-  <input type="text" id="dropoff" name="dropoff" value=""><br>
+  <input type="text" id="dropoff" name="dropoff" value="{{ dropoff or '' }}" required><br>
 
-  <input type="submit" value="Compare Prices">
+  <button type="submit">Compare prices</button>
 </form>
-<p>{{message }}</p>
-<p>for users that require assistance reload the page and input valid locations please....</p>
+<p>{{ message or '' }}</p>
+{% if black_cab_fare_pence is defined and black_cab_fare_pence is not none %}
+<p>Estimated black cab fare: £{{ '%.2f'|format(black_cab_fare_pence / 100) }}</p>
+<p>This is an estimate based on average journey speed and the supplied tariff rates.</p>
+{% endif %}
+</body>
+</html>
