@@ -1,4 +1,3 @@
-import json
 import os
 from pathlib import Path
 from datetime import datetime
@@ -8,27 +7,38 @@ from flask import Flask, request, render_template_string, jsonify
 import requests
 from black_cab_estimation import calculate_black_cab_fare
 from estimation import estimation
+
 API_KEY = os.environ.get("GOOGLE_ROUTES_KEY")
 UBER_CLIENT_ID = os.environ.get("UBER_CLIENT_ID")
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+LONDON_CONTEXT = "London, UK"
 
 app = Flask(__name__)
 index_file = Path(__file__).resolve().parent.parent / "index.html"
 result_file = Path(__file__).resolve().parent / "route_result.html"
 ###################################################################
+
+
+def add_london_context(address):
+    if address and "london" not in address.casefold():
+        return f"{address}, {LONDON_CONTEXT}"
+    return address
+
+
 def form_to_json(form):
     #gets called third by prpare route
-    pickup = form.get("pickup", "").strip()
-    dropoff = form.get("dropoff", "").strip()
+    pickup = add_london_context(form.get("pickup", "").strip())
+    dropoff = add_london_context(form.get("dropoff", "").strip())
     print({
         "origin": {"address": pickup},
         "destination": {"address": dropoff},
         "travelMode": "DRIVE",
     })
     return {
-        "origin": {"address": pickup},
-        "destination": {"address": dropoff},
-        "travelMode": "DRIVE",
+        "origin": origin,
+        "destination": destination,
+        "travelMode": travel_mode,
+        "routingPreference": routing_preference,
     }
 
 
@@ -38,7 +48,14 @@ def parse_route_info(route_data):
         return None
 
     route = routes[0]
+    legs = route.get("legs", [])
+    if not legs:
+        raise ValueError("Route response did not include leg locations.")
+
     seconds = float(route["duration"].removesuffix("s"))
+    static_seconds = float(route["staticDuration"].removesuffix("s"))
+    if static_seconds <= 0:
+        raise ValueError("Route static duration must be greater than zero.")
     meters = int(route["distanceMeters"])
     if not isfinite(seconds) or seconds < 0 or meters < 0:
         raise ValueError("Route duration and distance must be non-negative.")
@@ -47,6 +64,10 @@ def parse_route_info(route_data):
         "ride_time_seconds": seconds,
         "ride_distance": meters,
     }
+    if UBER_CLIENT_ID:
+        params["client_id"] = UBER_CLIENT_ID
+
+    return f"https://m.uber.com/looking?{urlencode(params)}"
 
     if "staticDuration" in route:
         static_seconds = float(route["staticDuration"].removesuffix("s"))
@@ -229,13 +250,16 @@ def send_to_routesapi(route_json=None, departure_datetime=None):
                 uber_url=build_uber_deep_link(pickup, dropoff, route_info),
             ), status
 
-        app.logger.info("Google Routes result: %s", json.dumps(route_info))
         return render_template_string(
-            index_file.read_text(encoding="utf-8"),
+            result_file.read_text(encoding="utf-8"),
             pickup=pickup,
             dropoff=dropoff,
-            message=message,
-        ), status
+            ride_time_mins=route_info["ride_time_mins"],
+            ride_distance_miles=estimator.ride_distance,
+            fare_area=route_info["fare_area"],
+            estimated_price=route_info["estimated_price"],
+            uber_url=build_uber_deep_link(pickup, dropoff, route_info),
+        ), 200
     else:
         try:
             error_data = response.json().get("error", {})
