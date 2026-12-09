@@ -26,9 +26,12 @@ The `/prepare_route` endpoint trims both values and returns HTTP 400 if either o
 
 ```text
 .
-├── index.html  # Page structure and journey form
-├── style.css   # Layout, colors, responsiveness, and interactions
-└── README.md   # Project documentation
+├── app.py                       # Flask app and Google Routes integration
+├── bolt_estimation.py           # Bolt estimate and automatic route-fee detection
+├── black_cab_estimation.py      # Separate black cab fare estimator
+├── test_black_cab_estimation.py # Fare estimator tests
+├── test_uber_estimation.py      # Uber, Bolt, and comparison-flow tests
+└── README.md                    # Project documentation
 ```
 
 ## Run locally
@@ -37,21 +40,28 @@ The `/prepare_route` endpoint trims both values and returns HTTP 400 if either o
 2. Activate the virtual environment with `source .venv/bin/activate`.
 3. Install dependencies with `python -m pip install -r requirements.txt`.
 4. Start Flask with `python app.py`.
-5. Open `http://127.0.0.1:5000` in a browser.
+5. Open `http://127.0.0.1:5001` in a browser.
 
 The Flask app serves the `index.html` form from the repository folder above.
 
 ## Form submission and validation
 
-Flask's `/prepare_route` endpoint reads the `pickup` and `dropoff` form fields
-and trims surrounding whitespace. If either value is empty, the endpoint
-returns HTTP 400 with a message asking for both locations. Otherwise, it formats
-the addresses as a Google Routes request body and logs that JSON on the server.
-The request is not sent to Google, and this endpoint does not calculate a fare.
-
-Validation currently happens on the server, not in the browser. The form in
-`index.html` currently posts to `/compare-prices`; set its action to
-`/prepare_route` for submissions from the page to reach this validation handler.
+Flask's `/prepare_route` endpoint trims the pickup and dropoff values, uses the
+server's current local time to select the tariff, and sends the addresses to
+Google Routes. It then shows the returned distance, duration, and black cab
+fare estimate. Set `GOOGLE_ROUTES_KEY` in the environment to enable route
+lookups. The result page includes a FREENOW UK link for black-cab booking; it
+does not pre-fill the route. It also restores the Feature 7 Uber deep link, which
+opens Uber's ride flow with the route locations prefilled. Set `UBER_CLIENT_ID`
+if you want the link to include your Uber developer app ID. The comparison
+also includes one Bolt estimate using the supplied approximate rates. It always
+uses the higher 1.6x estimate and adds 20% during the listed weekday rush hours,
+Friday/Saturday nights, and Sunday evening periods. This is a schedule-based
+estimate, not live surge detection. Bolt route fees are
+automatically estimated from Google Routes polyline data: a Central London
+route-area proxy, proximity to the Dartford Crossing, and whether the drop-off
+is at a London airport (a fixed £5 fee). The route-area checks are approximate,
+not official charge determinations.
 
 ## Journey form behavior
 
@@ -59,9 +69,7 @@ The user starts by entering a pickup location and destination:
 
 1. Enter the pickup location in the first field.
 2. Enter the destination in the second field.
-3. Use the submit button to send both locations.
-4. If either location is blank or contains only spaces, the server rejects the
-   submission with a validation message.
+3. Submit the form to see the route details and estimated black cab fare.
 
 Example values:
 
@@ -70,8 +78,11 @@ Pickup: King's Cross Station
 Destination: London Bridge
 ```
 
-The `/prepare_route` endpoint formats the locations for a Google Routes request
-but does not send that request or calculate or compare ride prices.
+The black cab fare calculation is implemented separately in
+`black_cab_estimation.py`; it does not change the existing Uber estimate logic.
+Google Routes provides total distance and duration, so the estimate uses
+average journey speed to choose distance-based or time-based increments. Tariff
+selection uses the app server's local clock.
 
 ## Customizing the form
 
@@ -86,14 +97,8 @@ Colors and visual spacing can be changed in `style.css`. The main page backgroun
 
 ## Planned enhancements
 
-Possible future additions include:
-
-- JavaScript form submission
-- Pickup and destination address validation
-- Taxi and ride-provider price estimates
-- Journey distance and travel-time calculations
-- Loading, error, and no-results states
-- Saved and recently used locations
+Possible future additions include traffic speed data for more accurate tariff
+switching.
 
 ## Contributing
 

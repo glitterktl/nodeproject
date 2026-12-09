@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ride price comparison</title>
+</head>
+<body>
+  <h1>Ride price comparison</h1>
+  <p><strong>Trip:</strong> {{ pickup }} to {{ dropoff }}</p>
+  <p>{{ ride_time_mins }} minutes · {{ "%.1f"|format(ride_distance_miles) }} miles</p>
+
+  <h2>Black cab estimate</h2>
+  <p>£{{ "%.2f"|format(black_cab_fare_pence / 100) }}</p>
+  <p>Meter estimate using the current tariff and average route speed.</p>
+  <p><a href="https://www.free-now.com/uk/" target="_blank" rel="noopener noreferrer">Visit FREENOW to book a black cab</a></p>
+
+  <h2>Uber estimate</h2>
+  <p>£{{ "%.2f"|format(uber_estimated_price) }}</p>
+  <p>Fare area: {{ fare_area }}.</p>
+  <p>This is a model-based estimate, not a live Uber quote.</p>
+  {% if uber_url %}
+  <p><a href="{{ uber_url }}" target="_blank" rel="noopener noreferrer">Choose Uber for this trip</a></p>
+  {% endif %}
+
+  <h2>Bolt estimate</h2>
+  <p>£{{ "%.2f"|format(bolt_estimated_price) }}</p>
+  <p><a href="https://bolt.eu/en/rides/" target="_blank" rel="noopener noreferrer">Open Bolt rides and app options</a></p>
+
+  <p><a href="/">Compare another trip</a></p>
+</body>
+</html>
