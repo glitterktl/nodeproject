@@ -81,6 +81,23 @@ def parse_route_info(route_data):
         "destination_coordinates": legs[-1]["endLocation"]["latLng"],
         "route_polyline": route["polyline"]["encodedPolyline"],
     }
+    if UBER_CLIENT_ID:
+        params["client_id"] = UBER_CLIENT_ID
+
+    return f"https://m.uber.com/looking?{urlencode(params)}"
+
+    if "staticDuration" in route:
+        static_seconds = float(route["staticDuration"].removesuffix("s"))
+        if not isfinite(static_seconds) or static_seconds < 0:
+            raise ValueError("Route static duration must be non-negative.")
+        route_info["traffic"] = seconds / static_seconds if static_seconds else 1
+
+    legs = route.get("legs", [])
+    if legs:
+        route_info["origin_coordinates"] = legs[0]["startLocation"]["latLng"]
+        route_info["destination_coordinates"] = legs[-1]["endLocation"]["latLng"]
+
+    return route_info
 
 
 def build_uber_deep_link(pickup, dropoff, route_info):
