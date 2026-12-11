@@ -1,18 +1,28 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-  <title>Route found</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ride price comparison</title>
 </head>
 <body>
-  <h1>Route found</h1>
-  <p>Route searched: {{ pickup }} to {{ dropoff }}</p>
-  <p>Duration: {{ ride_time_mins }} minutes</p>
-  <p>Distance: {{ "%.1f"|format(ride_distance_miles) }} miles</p>
-  <p>Fare area: {{ fare_area }} (2-mile radius from Charing Cross)</p>
-  <p>Estimated price: £{{ "%.2f"|format(estimated_price) }}</p>
+  <h1>Ride price comparison</h1>
+  <p><strong>Trip:</strong> {{ pickup }} to {{ dropoff }}</p>
+  <p>{{ ride_time_mins }} minutes · {{ "%.1f"|format(ride_distance_miles) }} miles</p>
+
+  <h2>Black cab estimate</h2>
+  <p>£{{ "%.2f"|format(black_cab_fare_pence / 100) }}</p>
+  <p>Meter estimate using the current tariff and average route speed.</p>
+  <p><a href="https://www.free-now.com/uk/" target="_blank" rel="noopener noreferrer">Visit FREENOW to book a black cab</a></p>
+
+  <h2>Uber estimate</h2>
+  <p>£{{ "%.2f"|format(uber_estimated_price) }}</p>
+  <p>Fare area: {{ fare_area }}.</p>
+  <p>This is a model-based estimate, not a live Uber quote.</p>
   {% if uber_url %}
   <p><a href="{{ uber_url }}" target="_blank" rel="noopener noreferrer">Choose Uber for this trip</a></p>
   {% endif %}
-  <a href="/">Search another route</a>
+
+  <p><a href="/">Compare another trip</a></p>
 </body>
 </html>
