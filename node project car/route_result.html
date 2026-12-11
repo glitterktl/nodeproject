@@ -23,6 +23,10 @@
   <p><a href="{{ uber_url }}" target="_blank" rel="noopener noreferrer">Choose Uber for this trip</a></p>
   {% endif %}
 
+  <h2>Bolt estimate</h2>
+  <p>£{{ "%.2f"|format(bolt_estimated_price) }}</p>
+  <p><a href="https://bolt.eu/en/rides/" target="_blank" rel="noopener noreferrer">Open Bolt rides and app options</a></p>
+
   <p><a href="/">Compare another trip</a></p>
 </body>
 </html>

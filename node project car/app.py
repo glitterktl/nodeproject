@@ -1,10 +1,12 @@
 import os
+import json
 from pathlib import Path
 from datetime import datetime
 from math import isfinite
 from urllib.parse import urlencode
 from flask import Flask, request, render_template_string, jsonify
 import requests
+from bolt_estimation import detect_route_fees, estimate_bolt_price
 from black_cab_estimation import calculate_black_cab_fare
 from estimation import estimation
 
@@ -26,23 +28,30 @@ def add_london_context(address):
 
 
 def form_to_json(form):
-    #gets called third by prpare route
     pickup = add_london_context(form.get("pickup", "").strip())
     dropoff = add_london_context(form.get("dropoff", "").strip())
-    print({
+    return {
         "origin": {"address": pickup},
         "destination": {"address": dropoff},
         "travelMode": "DRIVE",
-    })
-    return {
-        "origin": origin,
-        "destination": destination,
-        "travelMode": travel_mode,
-        "routingPreference": routing_preference,
+        "routingPreference": "TRAFFIC_AWARE",
     }
 
 
+def render_index(form=None, message="", status=200):
+    form = form or {}
+    return render_template_string(
+        index_file.read_text(encoding="utf-8"),
+        pickup=form.get("pickup", ""),
+        dropoff=form.get("dropoff", ""),
+        message=message,
+        black_cab_fare_pence=None,
+    ), status
+
+
 def parse_route_info(route_data):
+    if not isinstance(route_data, dict):
+        raise ValueError("Route response must be an object.")
     routes = route_data.get("routes", [])
     if not routes:
         return None
@@ -52,17 +61,25 @@ def parse_route_info(route_data):
     if not legs:
         raise ValueError("Route response did not include leg locations.")
 
-    seconds = float(route["duration"].removesuffix("s"))
-    static_seconds = float(route["staticDuration"].removesuffix("s"))
-    if static_seconds <= 0:
-        raise ValueError("Route static duration must be greater than zero.")
+    seconds = float(str(route["duration"]).removesuffix("s"))
+    static_seconds = float(str(route.get("staticDuration", "0s")).removesuffix("s"))
     meters = int(route["distanceMeters"])
-    if not isfinite(seconds) or seconds < 0 or meters < 0:
+    if (
+        not isfinite(seconds)
+        or seconds < 0
+        or not isfinite(static_seconds)
+        or static_seconds < 0
+        or meters < 0
+    ):
         raise ValueError("Route duration and distance must be non-negative.")
-    route_info = {
+    return {
         "ride_time_mins": round(seconds / 60, 1),
         "ride_time_seconds": seconds,
         "ride_distance": meters,
+        "traffic": seconds / static_seconds if static_seconds else 1,
+        "origin_coordinates": legs[0]["startLocation"]["latLng"],
+        "destination_coordinates": legs[-1]["endLocation"]["latLng"],
+        "route_polyline": route["polyline"]["encodedPolyline"],
     }
     if UBER_CLIENT_ID:
         params["client_id"] = UBER_CLIENT_ID
@@ -118,34 +135,25 @@ def build_uber_deep_link(pickup, dropoff, route_info):
 ####################################################################
 @app.route('/', methods=['GET'])
 def index():
-    #first one yh
-    return render_template_string(
-        index_file.read_text(encoding="utf-8"),
-        message="",
-        black_cab_fare_pence=None,
-    )
+    return render_index()
 #####################################################################
 @app.route('/compare', methods=['POST'])
 @app.route('/prepare_route', methods=['POST'])
-#second one
 def prepare_route():
-    print(4)
     route_json = form_to_json(request.form)
     departure_datetime = datetime.now()
 
     if not route_json["origin"]["address"] or not route_json["destination"]["address"]:
-        return render_template_string(
-            index_file.read_text(encoding="utf-8"),
-            pickup=route_json["origin"]["address"],
-            dropoff=route_json["destination"]["address"],
-            message="Please enter both a pickup and a dropoff location.",
-        ), 400
+        return render_index(
+            request.form,
+            "Please enter both a pickup and a dropoff location.",
+            400,
+        )
 
     return send_to_routesapi(route_json, departure_datetime)
 #########################################################################
 @app.route('/estimate_price', methods=['POST'])
 def estimate_price():
-    print(5)
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "A JSON request body is required."}), 400
@@ -172,19 +180,19 @@ def send_to_routesapi(route_json=None, departure_datetime=None):
     pickup = route_json["origin"]["address"]
     dropoff = route_json["destination"]["address"]
     if not API_KEY:
-        return render_template_string(
-            index_file.read_text(encoding="utf-8"),
-            pickup=pickup,
-            dropoff=dropoff,
-            message="Route lookup is unavailable because the API key is not configured.",
-        ), 503
+        return render_index(
+            request.form,
+            "Route lookup is unavailable because the API key is not configured.",
+            503,
+        )
 
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": API_KEY,
         "X-Goog-FieldMask": (
             "routes.duration,routes.staticDuration,routes.distanceMeters,"
-            "routes.legs.startLocation.latLng,routes.legs.endLocation.latLng"
+            "routes.legs.startLocation.latLng,routes.legs.endLocation.latLng,"
+            "routes.polyline.encodedPolyline"
         ),
     }
 
@@ -192,12 +200,11 @@ def send_to_routesapi(route_json=None, departure_datetime=None):
         response = requests.post(URL, headers=headers, json=route_json, timeout=10)
     except requests.RequestException:
         app.logger.exception("Google Routes request failed")
-        return render_template_string(
-            index_file.read_text(encoding="utf-8"),
-            pickup=pickup,
-            dropoff=dropoff,
-            message="Could not contact Google Routes. Please try again.",
-        ), 502
+        return render_index(
+            request.form,
+            "Could not contact Google Routes. Please try again.",
+            502,
+        )
 
     if response.status_code == 200:
         try:
@@ -224,20 +231,29 @@ def send_to_routesapi(route_json=None, departure_datetime=None):
                         departure_datetime,
                     )
                 )
+                bolt_fees = detect_route_fees(
+                    route_info["route_polyline"],
+                    route_info["destination_coordinates"],
+                    dropoff,
+                )
+                route_info["bolt_estimated_price"] = estimate_bolt_price(
+                    route_info["ride_distance"],
+                    route_info["ride_time_seconds"],
+                    departure_datetime,
+                    **bolt_fees,
+                )
         except (KeyError, TypeError, ValueError):
             app.logger.exception("Google Routes returned an invalid response")
-            return render_template_string(
-                index_file.read_text(encoding="utf-8"),
-                pickup=pickup,
-                dropoff=dropoff,
-                message="Google Routes returned an invalid response.",
-            ), 502
+            return render_index(
+                request.form,
+                "Google Routes returned an invalid response.",
+                502,
+            )
 
         if route_info is None:
             message = "No route was found for those locations. Check the names and try again."
-            status = 404
+            return render_index(request.form, message, 404)
         else:
-            status = 200
             return render_template_string(
                 result_file.read_text(encoding="utf-8"),
                 pickup=pickup,
@@ -248,18 +264,8 @@ def send_to_routesapi(route_json=None, departure_datetime=None):
                 uber_estimated_price=route_info["uber_estimated_price"],
                 black_cab_fare_pence=route_info["black_cab_fare_pence"],
                 uber_url=build_uber_deep_link(pickup, dropoff, route_info),
-            ), status
-
-        return render_template_string(
-            result_file.read_text(encoding="utf-8"),
-            pickup=pickup,
-            dropoff=dropoff,
-            ride_time_mins=route_info["ride_time_mins"],
-            ride_distance_miles=estimator.ride_distance,
-            fare_area=route_info["fare_area"],
-            estimated_price=route_info["estimated_price"],
-            uber_url=build_uber_deep_link(pickup, dropoff, route_info),
-        ), 200
+                bolt_estimated_price=route_info["bolt_estimated_price"],
+            ), 200
     else:
         try:
             error_data = response.json().get("error", {})
@@ -274,12 +280,7 @@ def send_to_routesapi(route_json=None, departure_datetime=None):
             status = 502
 
         app.logger.error("Google Routes API error %s: %s", response.status_code, response.text)
-        return render_template_string(
-            index_file.read_text(encoding="utf-8"),
-            pickup=pickup,
-            dropoff=dropoff,
-            message=message,
-        ), status
+        return render_index(request.form, message, status)
     
 
 ##################################################################

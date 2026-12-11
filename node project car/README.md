@@ -27,8 +27,10 @@ The `/prepare_route` endpoint trims both values and returns HTTP 400 if either o
 ```text
 .
 ├── app.py                       # Flask app and Google Routes integration
+├── bolt_estimation.py           # Bolt estimate and automatic route-fee detection
 ├── black_cab_estimation.py      # Separate black cab fare estimator
 ├── test_black_cab_estimation.py # Fare estimator tests
+├── test_uber_estimation.py      # Uber, Bolt, and comparison-flow tests
 └── README.md                    # Project documentation
 ```
 
@@ -51,7 +53,15 @@ fare estimate. Set `GOOGLE_ROUTES_KEY` in the environment to enable route
 lookups. The result page includes a FREENOW UK link for black-cab booking; it
 does not pre-fill the route. It also restores the Feature 7 Uber deep link, which
 opens Uber's ride flow with the route locations prefilled. Set `UBER_CLIENT_ID`
-if you want the link to include your Uber developer app ID.
+if you want the link to include your Uber developer app ID. The comparison
+also includes one Bolt estimate using the supplied approximate rates. It always
+uses the higher 1.6x estimate and adds 20% during the listed weekday rush hours,
+Friday/Saturday nights, and Sunday evening periods. This is a schedule-based
+estimate, not live surge detection. Bolt route fees are
+automatically estimated from Google Routes polyline data: a Central London
+route-area proxy, proximity to the Dartford Crossing, and whether the drop-off
+is at a London airport (a fixed £5 fee). The route-area checks are approximate,
+not official charge determinations.
 
 ## Journey form behavior
 
