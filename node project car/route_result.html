@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#02070c">
+  <title>RideCompare — your estimates</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="RideCompare home">
+        <span>Ride<span class="brand-accent">Compare</span></span>
+      </a>
+      <span class="header-note">London ride estimates</span>
+    </header>
+
+    <main>
+      <section class="hero results-hero" aria-labelledby="results-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR ROUTE IS READY</p>
+          <h1 id="results-title">Options<br><span>found</span></h1>
+          <p class="hero-description">Estimated fares for your journey. Provider prices may vary.</p>
+        </div>
+      </section>
+
+      <section class="trip-summary" aria-label="Trip details">
+        <div class="trip-points">
+          <div class="trip-point">
+            <p class="card-kicker">PICKUP</p>
+            <p class="trip-address">{{ pickup }}</p>
+          </div>
+          <div class="trip-point">
+            <p class="card-kicker">DESTINATION</p>
+            <p class="trip-address">{{ dropoff }}</p>
+          </div>
+        </div>
+        <div class="trip-metrics" aria-label="Route distance and duration">
+          <span class="trip-metric"><strong>{{ ride_time_mins }}</strong><small>minutes</small></span>
+          <span class="trip-metric"><strong>{{ "%.1f"|format(ride_distance_miles) }}</strong><small>miles</small></span>
+        </div>
+      </section>
+
+      <section class="estimates-section" aria-labelledby="estimates-title">
+        <div class="estimates-heading">
+          <div>
+            <p class="card-kicker">PRICE COMPARISON</p>
+            <h2 id="estimates-title">Choose your ride</h2>
+            <p class="estimates-description">Fare area: {{ fare_area }}. These are estimates, not live provider quotes.</p>
+          </div>
+          <a class="back-link" href="/">Edit journey</a>
+        </div>
+
+        <div class="estimates-grid">
+          <article class="estimate-card">
+            <div class="provider-heading">
+              <span class="provider-mark provider-mark-cab" aria-hidden="true">BC</span>
+              <h3>Black cab</h3>
+            </div>
+            <p class="estimate-price">£{{ "%.2f"|format(black_cab_fare_pence / 100) }}</p>
+            <p class="estimate-note">Meter estimate using the current tariff and average route speed.</p>
+            <a class="submit-button provider-link" href="https://www.free-now.com/uk/" target="_blank" rel="noopener noreferrer">
+              Visit FREENOW to book a black cab
+              <svg class="button-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </a>
+          </article>
+
+          <article class="estimate-card">
+            <div class="provider-heading">
+              <span class="provider-mark provider-mark-uber" aria-hidden="true">U</span>
+              <h3>Uber</h3>
+            </div>
+            <p class="estimate-price">£{{ "%.2f"|format(uber_estimated_price) }}</p>
+            <p class="estimate-note">Model-based fare estimate. The Uber app shows the live price.</p>
+            {% if uber_url %}
+            <a class="submit-button provider-link" href="{{ uber_url }}" target="_blank" rel="noopener noreferrer">
+              Choose Uber for this trip
+              <svg class="button-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </a>
+            {% else %}
+            <span class="provider-unavailable">Uber trip link unavailable</span>
+            {% endif %}
+          </article>
+
+          <article class="estimate-card">
+            <div class="provider-heading">
+              <span class="provider-mark provider-mark-bolt" aria-hidden="true">B</span>
+              <h3>Bolt estimate</h3>
+            </div>
+            <p class="estimate-price">£{{ "%.2f"|format(bolt_estimated_price) }}</p>
+            <p class="estimate-note">Model-based estimate; route fees are included where detected.</p>
+            <a class="submit-button provider-link" href="https://bolt.eu/en/rides/" target="_blank" rel="noopener noreferrer">
+              Open Bolt rides and app options
+              <svg class="button-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </a>
+          </article>
+        </div>
+
+        <p class="estimate-disclaimer">Final prices are set by each provider and may change with demand, traffic, and fees.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>RideCompare</span>
+      <a class="footer-link" href="/">Plan another journey</a>
+    </footer>
+  </div>
+</body>
+</html>

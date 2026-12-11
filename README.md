@@ -12,9 +12,11 @@ The journey form includes:
 - A 200-character limit for each location
 - Address-friendly browser autocomplete
 - A clear route layout with pickup and destination markers
-- A continue button and inline validation guidance
+- A location-swap control and a loading state while the route is checked
 
 The browser checks that both locations are filled in before the form can be submitted.
+The form posts to Flask's `/prepare_route` endpoint, and the page assets live in
+`node project car/static/`.
 
 ### Responsive and accessible design
 
@@ -28,26 +30,33 @@ The browser checks that both locations are filled in before the form can be subm
 
 ```text
 .
-├── index.html  # Page structure and journey form
-├── style.css   # Layout, colors, responsiveness, and interactions
-└── README.md   # Project documentation
+├── index.html                    # Page structure and journey form
+├── node project car/
+│   └── static/
+│       ├── app.js                # Location swap and submit feedback
+│       └── style.css             # Layout, colors, and responsive styles
+└── README.md                     # Project documentation
 ```
 
 ## Run locally
 
-1. Download or clone this repository.
-2. Open `index.html` in a web browser.
+Run the Flask app from `node project car` to submit routes and view results.
+Opening `index.html` directly previews the page, but the form needs Flask to
+process a journey.
 
-The page uses plain HTML and CSS and does not require a build step or any dependencies.
+The interface uses plain HTML, CSS, and JavaScript with no front-end build step
+or additional dependencies.
 
 ## Browser validation
 
-The form currently relies on built-in browser validation:
+The form uses built-in browser validation and a small JavaScript enhancement:
 
 - Leaving either location empty prevents submission.
 - The pickup and destination inputs accept no more than 200 characters.
+- The swap button exchanges pickup and destination values.
+- Submitting displays a loading state while the route is checked.
 
-There is no JavaScript form submission or ride-estimate calculation yet.
+Form submission remains a normal POST to the Flask backend.
 
 ## Journey form behavior
 
@@ -55,7 +64,7 @@ The user starts by entering a pickup location and destination:
 
 1. Enter the pickup location in the first field.
 2. Enter the destination in the second field.
-3. Use the **Continue** button after both fields pass browser validation.
+3. Use the **Compare prices** button after both fields pass browser validation.
 
 Example values:
 
@@ -75,7 +84,7 @@ You can update the journey fields in `index.html`:
 - Make the fields optional by removing `required`.
 - Update field names or labels to fit your application.
 
-Colors and visual spacing can be changed in `style.css`. The main page background, brand color, and card color are defined near the top of the file.
+Colors and visual spacing can be changed in `style.css`. The page uses a dark navy and black base with electric-blue accents and a lime-yellow glow; its palette and card surface are defined near the top of the file.
 
 ## Planned enhancements
 

@@ -1,13 +1,133 @@
 <!doctype html>
-<h1>taxi price comparison</h1>
-<form id="price-form" action="/prepare_route" method="post">
-  <label for="pickup">Pickup location:</label><br>
-  <input type="text" id="pickup" name="pickup" value=""><br>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#02070c">
+  <title>RideCompare — Plan your ride</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="RideCompare home">
+        <span>Ride<span class="brand-accent">Compare</span></span>
+      </a>
+      <span class="header-note">London ride estimates</span>
+    </header>
 
-  <label for="dropoff">Drop off location:</label><br>
-  <input type="text" id="dropoff" name="dropoff" value=""><br>
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> A smarter way to ride</p>
+          <h1 id="page-title">Your journey,<br><span>better compared.</span></h1>
+          <p class="hero-description">
+            Enter your route to compare ride prices and find the option that works for you.
+          </p>
+        </div>
+      </section>
 
-  <input type="submit" value="Compare Prices">
-</form>
-<p>{{message }}</p>
-<p>for users that require assistance reload the page and input valid locations please....</p>
+      <section class="planner-card" aria-labelledby="planner-title">
+        <div class="card-heading">
+          <div>
+            <p class="card-kicker">PLAN A JOURNEY</p>
+            <h2 id="planner-title">Where are you going?</h2>
+            <p class="card-description">Add your pickup and destination to get started.</p>
+          </div>
+          <span class="step-badge" aria-label="Step 1 of 1">01 <span>/ 01</span></span>
+        </div>
+
+        <form id="price-form" action="/prepare_route" method="post">
+          <div class="location-fields">
+            <div class="route-rail" aria-hidden="true">
+              <span class="rail-dot rail-pickup"></span>
+              <span class="rail-line"></span>
+              <span class="rail-dot rail-dropoff"></span>
+            </div>
+
+            <div class="location-inputs">
+              <div class="field-group">
+                <label for="pickup">Pickup</label>
+                <input
+                  type="text"
+                  id="pickup"
+                  name="pickup"
+                  value="{{ pickup or '' }}"
+                  placeholder="Where should we pick you up?"
+                  maxlength="200"
+                  autocomplete="street-address"
+                  required
+                >
+              </div>
+
+              <div class="field-divider"></div>
+
+              <div class="field-group">
+                <label for="dropoff">Destination</label>
+                <input
+                  type="text"
+                  id="dropoff"
+                  name="dropoff"
+                  value="{{ dropoff or '' }}"
+                  placeholder="Where would you like to go?"
+                  maxlength="200"
+                  autocomplete="street-address"
+                  required
+                >
+              </div>
+            </div>
+
+            <button class="swap-button" id="swap-locations" type="button" aria-label="Swap pickup and destination">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 7h11m0 0-3-3m3 3-3 3M17 17H6m0 0 3 3m-3-3 3-3" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="form-footer">
+            <p class="privacy-note">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 2.5 4 5v4.2c0 3.8 2.6 6.7 6 8.3 3.4-1.6 6-4.5 6-8.3V5l-6-2.5Z" />
+                <path d="m7.5 10 1.7 1.7 3.5-3.5" />
+              </svg>
+              No booking required to compare
+            </p>
+            <button class="submit-button" id="submit-button" type="submit">
+              <span class="button-label">Compare prices</span>
+              <span class="button-spinner" aria-hidden="true"></span>
+              <svg class="button-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </button>
+          </div>
+        </form>
+
+        <p class="form-message{% if message %} is-visible{% endif %}" id="form-message" role="status" aria-live="polite">
+          {{ message or '' }}
+        </p>
+      </section>
+
+      <section class="trust-row" aria-label="About RideCompare">
+        <div class="trust-item">
+          <span class="trust-icon" aria-hidden="true">01</span>
+          <span><strong>One route</strong><small>Compare options side by side</small></span>
+        </div>
+        <div class="trust-item">
+          <span class="trust-icon trust-icon-green" aria-hidden="true">02</span>
+          <span><strong>Clear estimates</strong><small>Know what to expect before you ride</small></span>
+        </div>
+        <div class="trust-item">
+          <span class="trust-icon trust-icon-orange" aria-hidden="true">03</span>
+          <span><strong>Your choice</strong><small>Choose the ride that suits you</small></span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>RideCompare</span>
+      <span>Plan your next London journey with confidence.</span>
+    </footer>
+  </div>
+</body>
+</html>
