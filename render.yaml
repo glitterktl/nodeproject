@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ridecompare
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: Feature-10-aesthetics
+    buildCommand: pip install -r "node project car/requirements.txt"
+    startCommand: cd "node project car" && gunicorn app:app
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: GOOGLE_ROUTES_KEY
+        sync: false
+      - key: UBER_CLIENT_ID
+        sync: false

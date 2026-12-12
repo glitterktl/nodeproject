@@ -16,6 +16,7 @@ CENTRAL_RADIUS_MILES = 2.0
 CHARING_CROSS = (51.5079, -0.1246)
 EARTH_RADIUS_MILES = 3958.7613
 LATE_NIGHT_FARE_MULTIPLIER = 1.58
+WEEKEND_LATE_NIGHT_FARE_MULTIPLIER = 1.35768
 
 
 def estimate_price(
@@ -134,7 +135,10 @@ class estimation:
         )
 
         weekday = self.date.weekday()
-        if weekday in (5, 6):
+        weekend_late_night = weekday in (4, 5, 6) and self.time >= time(22, 0)
+        if weekend_late_night:
+            estimate *= WEEKEND_LATE_NIGHT_FARE_MULTIPLIER
+        elif weekday in (5, 6):
             estimate *= 1.2
         elif time(7, 0) <= self.time < time(11, 0):
             if weekday in (0, 4):
@@ -147,7 +151,7 @@ class estimation:
         if self.traffic > 1:
             estimate *= self.traffic
 
-        if self.time >= time(23, 0):
+        if self.time >= time(23, 0) and not weekend_late_night:
             estimate *= LATE_NIGHT_FARE_MULTIPLIER
 
         return max(estimate, MIN_FARE)

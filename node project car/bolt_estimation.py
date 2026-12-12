@@ -8,6 +8,7 @@ COST_PER_MILE = 1.10
 COST_PER_MINUTE = 0.13
 MINIMUM_FARE = 4.50
 HIGH_ESTIMATE_MULTIPLIER = 1.6
+WEEKEND_LATE_NIGHT_MULTIPLIER = 0.911825
 EARTH_RADIUS_METERS = 6_371_000
 CENTRAL_LONDON_CENTER = (51.5079, -0.1246)
 CENTRAL_LONDON_RADIUS_METERS = 2 * 1609.34
@@ -202,16 +203,27 @@ def estimate_bolt_price(
         + COST_PER_MINUTE * (duration_seconds / 60),
     )
 
-    day_time_multiplier = 1.2 if _is_peak_time(departure_datetime) else 1.0
+    weekend_late_night = (
+        departure_datetime.weekday() in (4, 5, 6)
+        and departure_datetime.time() >= time(22, 0)
+    )
+    day_time_multiplier = (
+        1.2
+        if _is_peak_time(departure_datetime) or weekend_late_night
+        else 1.0
+    )
 
     fees = (
         (2.00 if congestion_charge else 0.0)
         + (2.50 if dartford_toll else 0.0)
         + airport_fee
     )
-    return (
+    estimate = (
         ride_fare
         * day_time_multiplier
         * HIGH_ESTIMATE_MULTIPLIER
         + fees
     )
+    if weekend_late_night:
+        estimate *= WEEKEND_LATE_NIGHT_MULTIPLIER
+    return estimate

@@ -81,6 +81,43 @@ class UberEstimationTests(unittest.TestCase):
         self.assertAlmostEqual(estimator.calculate_estimation(), 19.56)
         self.assertEqual(estimator.fare_area, "Central London")
 
+    def test_friday_through_sunday_late_night_multiplier_starts_at_22(self):
+        test_cases = (
+            ("2026-12-11", "21:59", 1.0),
+            ("2026-12-11", "22:00", 1.35768),
+            ("2026-12-11", "23:00", 1.35768),
+            ("2026-12-12", "21:59", 1.2),
+            ("2026-12-12", "22:00", 1.35768),
+            ("2026-12-13", "22:00", 1.35768),
+            ("2026-12-15", "22:00", 1.0),
+            ("2026-12-15", "23:00", 1.58),
+        )
+
+        for date, time, multiplier in test_cases:
+            with self.subTest(date=date, time=time):
+                estimator = estimation({
+                    "ride_time": 60,
+                    "ride_distance": 1609.34,
+                    "is_central": True,
+                    "date": date,
+                    "time": time,
+                })
+                self.assertAlmostEqual(
+                    estimator.calculate_estimation(),
+                    19.56 * multiplier,
+                )
+
+    def test_friday_late_night_multiplier_matches_updated_user_example(self):
+        estimator = estimation({
+            "ride_time": 26.5384615385,
+            "ride_distance": 5 * 1609.34,
+            "is_central": True,
+            "date": "2026-12-11",
+            "time": "22:00",
+        })
+
+        self.assertAlmostEqual(estimator.calculate_estimation(), 26.95, places=2)
+
     def test_bolt_base_and_busy_estimates_use_supplied_rates(self):
         price = estimate_bolt_price(
             5 * 1609.34,
@@ -88,6 +125,30 @@ class UberEstimationTests(unittest.TestCase):
             datetime(2026, 12, 7, 12, 0),
         )
         self.assertAlmostEqual(price, 15.152)
+
+    def test_bolt_friday_to_sunday_late_night_matches_current_quote(self):
+        distance_meters = 5 * 1609.34
+        duration_seconds = 24.7596153846 * 60
+
+        before_window = estimate_bolt_price(
+            distance_meters,
+            duration_seconds,
+            datetime(2026, 12, 11, 21, 59),
+        )
+        self.assertAlmostEqual(before_window, 19.62)
+
+        for departure_datetime in (
+            datetime(2026, 12, 11, 22, 0),
+            datetime(2026, 12, 12, 22, 0),
+            datetime(2026, 12, 13, 22, 0),
+        ):
+            with self.subTest(departure_datetime=departure_datetime):
+                price = estimate_bolt_price(
+                    distance_meters,
+                    duration_seconds,
+                    departure_datetime,
+                )
+                self.assertAlmostEqual(price, 17.89, places=2)
 
     def test_bolt_peak_windows_apply_twenty_percent_and_respect_boundaries(self):
         test_cases = (
@@ -198,12 +259,15 @@ class UberEstimationTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Black cab", response.data)
+        self.assertIn(b"<h3>Black Cab</h3>", response.data)
+        self.assertIn(b"/static/freenow-logo.png", response.data)
         self.assertIn(b"Visit FREENOW to book a black cab", response.data)
         self.assertIn(b"https://www.free-now.com/uk/", response.data)
-        self.assertIn(b"Uber", response.data)
+        self.assertIn(b"<h3>Uber</h3>", response.data)
+        self.assertIn(b"/static/uber-logo.png", response.data)
         self.assertIn(b"Choose Uber for this trip", response.data)
-        self.assertIn(b"Bolt estimate", response.data)
+        self.assertIn(b"<h3>Bolt</h3>", response.data)
+        self.assertIn(b"/static/bolt-logo.png", response.data)
         self.assertIn(b"Open Bolt rides and app options", response.data)
         self.assertIn("£11.89".encode(), response.data)
         self.assertIn("£7.40".encode(), response.data)
