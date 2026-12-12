@@ -13,7 +13,6 @@
       <a class="brand" href="/" aria-label="RideCompare home">
         <span>Ride<span class="brand-accent">Compare</span></span>
       </a>
-      <span class="header-note">London ride estimates</span>
     </header>
 
     <main>
@@ -55,8 +54,8 @@
         <div class="estimates-grid">
           <article class="estimate-card">
             <div class="provider-heading">
-              <span class="provider-mark provider-mark-cab" aria-hidden="true">BC</span>
-              <h3>Black cab</h3>
+              <img class="provider-logo" src="/static/freenow-logo.png" alt="" aria-hidden="true">
+              <h3>Black Cab</h3>
             </div>
             <p class="estimate-price">£{{ "%.2f"|format(black_cab_fare_pence / 100) }}</p>
             <p class="estimate-note">Meter estimate using the current tariff and average route speed.</p>
@@ -70,7 +69,7 @@
 
           <article class="estimate-card">
             <div class="provider-heading">
-              <span class="provider-mark provider-mark-uber" aria-hidden="true">U</span>
+              <img class="provider-logo provider-logo-uber" src="/static/uber-logo.png" alt="" aria-hidden="true">
               <h3>Uber</h3>
             </div>
             <p class="estimate-price">£{{ "%.2f"|format(uber_estimated_price) }}</p>
@@ -89,8 +88,8 @@
 
           <article class="estimate-card">
             <div class="provider-heading">
-              <span class="provider-mark provider-mark-bolt" aria-hidden="true">B</span>
-              <h3>Bolt estimate</h3>
+              <img class="provider-logo" src="/static/bolt-logo.png" alt="" aria-hidden="true">
+              <h3>Bolt</h3>
             </div>
             <p class="estimate-price">£{{ "%.2f"|format(bolt_estimated_price) }}</p>
             <p class="estimate-note">Model-based estimate; route fees are included where detected.</p>
